@@ -146,15 +146,31 @@ export default function PublicCaseStudyView() {
         {/* Highlight Metrics */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, padding: '24px 32px', background: '#F8FAFC', borderBottom: '1px solid var(--border)' }}>
           <div>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>CHECK-IN RATE</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#10B981', marginTop: 2 }}>{event.checkInRate}%</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{event.attendees?.toLocaleString()} verified entries</div>
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+              {event.roiMultiple ? 'SPONSOR MEDIA ROI' : 'AUDIENCE TURNOUT'}
+            </div>
+            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#10B981', marginTop: 2 }}>
+              {event.roiMultiple ? `${event.roiMultiple}x` : `${event.checkInRate || 100}%`}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              {event.estimatedMediaValue
+                ? `$${Number(event.estimatedMediaValue).toLocaleString()} est. media value`
+                : `${event.attendees?.toLocaleString()} engaged attendees`}
+            </div>
           </div>
 
           <div>
-            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>NET PROFIT YIELD</div>
-            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--primary)', marginTop: 2 }}>{event.profitMargin}%</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>${event.revenue?.toLocaleString()} gross revenue</div>
+            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+              {event.sponsorContribution ? 'SPONSOR CONTRIBUTION' : 'NET PROFIT YIELD'}
+            </div>
+            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--primary)', marginTop: 2 }}>
+              {event.sponsorContribution ? `$${Number(event.sponsorContribution).toLocaleString()}` : `${event.profitMargin}%`}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              {event.costPerAttendee
+                ? `$${event.costPerAttendee} cost per attendee`
+                : `$${event.revenue?.toLocaleString()} gross revenue`}
+            </div>
           </div>
 
           <div>

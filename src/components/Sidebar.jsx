@@ -30,18 +30,6 @@ const NAV_ITEMS = [
     color: '#0EA5E9',
   },
   {
-    path: '/checkin',
-    label: 'Check-in',
-    icon: (
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="9" cy="8" r="4"></circle>
-        <path d="M2 21a7 7 0 0 1 14 0M16 11l2 2 4-4"></path>
-      </svg>
-    ),
-    bg: '#FFEDE8',
-    color: '#FF6B4A',
-  },
-  {
     path: '/social-buzz',
     label: 'Social Buzz',
     icon: (
@@ -140,9 +128,7 @@ export default function Sidebar({ open, onClose }) {
         {/* Navigation list */}
         <nav className="eb-sidebar-nav">
           {NAV_ITEMS.map((item) => {
-            const active =
-              location.pathname === item.path ||
-              (item.path === '/checkin' && location.pathname === '/checkin-desk');
+            const active = location.pathname === item.path;
 
             return (
               <a

@@ -6,20 +6,17 @@ import {
 
 import DashboardScreen from '../screens/DashboardScreen';
 import QuotationsScreen from '../screens/QuotationsScreen';
-import CheckinDeskScreen from '../screens/CheckinDeskScreen';
 import SocialBuzzScreen from '../screens/SocialBuzzScreen';
 import ReportBuilderScreen from '../screens/ReportBuilderScreen';
 import PortfolioScreen from '../screens/PortfolioScreen';
 import GalleryScreen from '../screens/GalleryScreen';
 import TaskBoardScreen from '../screens/TaskBoardScreen';
-import AttendeeCheckinScreen from '../screens/AttendeeCheckinScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import AICopilotScreen from '../screens/AICopilotScreen';
 
 const PRIMARY_TABS = [
   { id: 'Dashboard',   label: 'Dashboard',   icon: '📊' },
   { id: 'Quotations',  label: 'Quotation',   icon: '📄' },
-  { id: 'Checkin',     label: 'Check-in',    icon: '🎫' },
   { id: 'Social',      label: 'Social Buzz', icon: '📣' },
   { id: 'Report',      label: 'Report',      icon: '📑' },
 ];
@@ -28,7 +25,6 @@ const MORE_TABS = [
   { id: 'Portfolio',  label: 'Portfolio',    icon: '📚' },
   { id: 'Gallery',    label: 'Media Gallery', icon: '🖼️' },
   { id: 'Tasks',      label: 'Task Board', icon: '✅' },
-  { id: 'Attendee',   label: 'Self Check-in', icon: '📍' },
   { id: 'AI',         label: 'AI Copilot',   icon: '🤖' },
   { id: 'Settings',   label: 'Settings',     icon: '⚙️' },
 ];
@@ -65,13 +61,11 @@ export default function AppNavigator({ user, onLogout }) {
     switch (id) {
       case 'Dashboard':  return <DashboardScreen />;
       case 'Quotations': return <QuotationsScreen />;
-      case 'Checkin':    return <CheckinDeskScreen />;
       case 'Social':     return <SocialBuzzScreen />;
       case 'Report':     return <ReportBuilderScreen />;
       case 'Portfolio':  return <PortfolioScreen />;
       case 'Gallery':    return <GalleryScreen />;
       case 'Tasks':      return <TaskBoardScreen user={user} />;
-      case 'Attendee':   return <AttendeeCheckinScreen />;
       case 'AI':         return <AICopilotScreen />;
       case 'Settings':   return <SettingsScreen onLogout={onLogout} />;
       default:           return <DashboardScreen />;

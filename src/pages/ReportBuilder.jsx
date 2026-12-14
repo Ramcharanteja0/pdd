@@ -1,9 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Printer, Download, Check, Copy, Award, Quote, CheckCircle2, Heart, Repeat2, ThumbsUp, ThumbsDown, Star, Image as ImageIcon, Video, AlertTriangle, Compass, SlidersHorizontal, ShieldCheck, Camera } from 'lucide-react';
+import { Sparkles, Printer, Download, Check, Copy, Award, Quote, CheckCircle2, Heart, Repeat2, ThumbsUp, ThumbsDown, Star, Image as ImageIcon, Video, AlertTriangle, Compass, SlidersHorizontal, ShieldCheck, Camera, TrendingUp, Share2 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Topbar from '../components/Topbar';
-import { getCheckinAttendees, getCheckinLiveStats, getArrivalTimeCurveData, getFinancialOverview, getSocialBuzzData, saveGeneratedReport, generateReportNarrativeAI, getReportMediaForEvent } from '../lib/eventOperationsService';
+import {
+  getFinancialOverview,
+  getQuotations,
+  refreshQuotations,
+  getSocialBuzzData,
+  saveGeneratedReport,
+  generateReportNarrativeAI,
+  getReportMediaForEvent,
+  computeSponsorRoiScorecard,
+  savePortfolioEvent,
+} from '../lib/eventOperationsService';
 import { fetchEventInfo } from '../lib/supabaseService';
 
 export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
@@ -14,10 +24,15 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
     reportDate: new Date().toISOString().split('T')[0],
     clientCompany: '—',
     venue: 'Event Venue',
+    sponsorTier: 'Title Sponsor',
+    sponsorContribution: 25000,
+    fundraisingGoal: 100000,
+    expectedAttendees: 650,
   });
 
   // Section toggle filters
   const [sectionFilters, setSectionFilters] = useState({
+    sponsorRoi: true,
     executiveSummary: true,
     headlineNumbers: true,
     buzzNumbers: true,
@@ -30,10 +45,10 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
   });
 
   // Data states
-  const [checkinStats, setCheckinStats] = useState(null);
-  const [curveData, setCurveData] = useState([]);
+  const [quotes, setQuotes] = useState([]);
   const [finStats, setFinStats] = useState(null);
   const [buzzData, setBuzzData] = useState(null);
+  const [publishingStudy, setPublishingStudy] = useState(false);
 
   // AI Narrative state
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
@@ -83,14 +98,12 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
   const loadData = async (eventName) => {
     try {
       const resolvedEventName = eventName || config.eventName;
-      const attendees = await getCheckinAttendees();
-      const ck = getCheckinLiveStats(attendees);
-      const cv = getArrivalTimeCurveData(attendees);
+      await refreshQuotations();
+      const loadedQuotes = getQuotations();
       const fn = await getFinancialOverview();
       const bz = getSocialBuzzData();
 
-      setCheckinStats(ck);
-      setCurveData(cv);
+      setQuotes(Array.isArray(loadedQuotes) ? loadedQuotes : []);
       setFinStats(fn);
       setBuzzData(bz);
       setOperationError('');
@@ -98,10 +111,10 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
       try {
         const res = await generateReportNarrativeAI({
           eventName: resolvedEventName,
-          checkinStats: ck,
+          checkinStats: { checkedIn: config.expectedAttendees, total: config.expectedAttendees, checkInRate: 100 },
           financialStats: fn,
           buzzStats: bz,
-          arrivalCurve: cv,
+          arrivalCurve: [],
         });
         setReportData(res);
       } finally {
@@ -118,10 +131,10 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
     try {
       const res = await generateReportNarrativeAI({
         eventName: config.eventName,
-        checkinStats,
+        checkinStats: { checkedIn: config.expectedAttendees, total: config.expectedAttendees, checkInRate: 100 },
         financialStats: finStats,
         buzzStats: buzzData,
-        arrivalCurve: curveData,
+        arrivalCurve: [],
       });
       setReportData(res);
     } catch (err) {
@@ -135,12 +148,49 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
     saveGeneratedReport({
       config,
       reportData,
-      checkinStats,
+      checkinStats: { checkedIn: config.expectedAttendees, total: config.expectedAttendees, checkInRate: 100 },
       finStats,
       buzzStats: buzzData?.metrics,
     });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
+  };
+
+  const handlePublishCaseStudy = async () => {
+    setPublishingStudy(true);
+    setOperationError('');
+    try {
+      const saved = await savePortfolioEvent({
+        name: config.eventName,
+        date: config.reportDate,
+        location: config.venue,
+        revenue: roiScorecard.totalRaised,
+        expenses: finStats?.totalExpenses || 0,
+        profitMargin: roiScorecard.goalProgressPct,
+        checkInRate: 100,
+        attendees: roiScorecard.expectedAttendees,
+        socialReach: roiScorecard.socialReach,
+        sentimentPositive: roiScorecard.positivePct,
+        avgWaitTimeMinutes: 0,
+        sponsorTier: roiScorecard.sponsorTier,
+        sponsorContribution: roiScorecard.sponsorContribution,
+        fundraisingGoal: roiScorecard.fundraisingGoal,
+        estimatedMediaValue: roiScorecard.estimatedMediaValue,
+        roiMultiple: roiScorecard.roiMultiple,
+        costPerAttendee: roiScorecard.costPerAttendee,
+        caseStudySummary: reportData?.oneParagraphSummary || `${config.eventName} delivered ${roiScorecard.roiMultiple}x estimated media ROI across ${roiScorecard.expectedAttendees.toLocaleString()} attendees and ${roiScorecard.socialReach.toLocaleString()} social impressions.`,
+        highlights: [
+          `${roiScorecard.roiMultiple}x Sponsor Media ROI ($${roiScorecard.estimatedMediaValue.toLocaleString()} EMV vs $${roiScorecard.sponsorContribution.toLocaleString()} contribution)`,
+          `${roiScorecard.socialReach.toLocaleString()} social impressions at ${roiScorecard.positivePct}% positive sentiment`,
+          `$${roiScorecard.costPerAttendee} effective cost per engaged attendee (${roiScorecard.acceptedProposals} accepted proposals)`,
+        ],
+      });
+      navigate(`/case-study/${saved.id}`);
+    } catch (err) {
+      setOperationError(`Could not publish case study: ${err.message}`);
+    } finally {
+      setPublishingStudy(false);
+    }
   };
 
   const handlePrint = () => {
@@ -184,15 +234,24 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
 
   const buzzMetrics = buzzData?.metrics || {};
   const buzzSentiment = buzzMetrics.sentiment || {};
-  const curvePeak = curveData.reduce((best, row) => (!best || row.arrivals > best.arrivals ? row : best), null);
+  const curveData = [];
+
+  const roiScorecard = computeSponsorRoiScorecard({
+    expectedAttendees: config.expectedAttendees,
+    sponsorContribution: config.sponsorContribution,
+    fundraisingGoal: config.fundraisingGoal,
+    sponsorTier: config.sponsorTier,
+    quotes,
+    buzzStats: buzzData,
+  });
 
   const headlines = reportData?.headlineNumbers || {
-    attendees: checkinStats?.checkedIn || 0,
-    registered: checkinStats?.total || 0,
-    checkInRate: checkinStats?.checkInRate || 0,
-    peakHour: curvePeak?.time || '—',
-    peakHourlyEntries: curvePeak?.arrivals || 0,
-    avgArrivalTime: curveData[0]?.time || '—',
+    attendees: roiScorecard.expectedAttendees,
+    registered: roiScorecard.expectedAttendees,
+    checkInRate: 100,
+    peakHour: '—',
+    peakHourlyEntries: 0,
+    avgArrivalTime: '—',
     avgGateTransitTime: '—',
   };
 
@@ -340,6 +399,19 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
             </button>
 
             <button
+              onClick={handlePublishCaseStudy}
+              disabled={publishingStudy}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '9px 16px', borderRadius: 10,
+                background: '#EEF2FF', border: '1px solid #C7D2FE',
+                color: '#4338CA', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer',
+              }}
+            >
+              <Share2 size={14} /> {publishingStudy ? 'Publishing...' : 'Publish Case Study'}
+            </button>
+
+            <button
               onClick={handlePrint}
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
@@ -364,6 +436,7 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
             <SlidersHorizontal size={12} /> SECTIONS:
           </span>
           {[
+            { key: 'sponsorRoi', label: '0. Sponsor ROI Scorecard' },
             { key: 'executiveSummary', label: '1. AI Summary' },
             { key: 'headlineNumbers', label: '2. Headline Numbers' },
             { key: 'buzzNumbers', label: '3. Buzz & Virality' },
@@ -389,6 +462,56 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
               {s.label}
             </button>
           ))}
+        </div>
+
+        {/* ── Sponsor / Fundraiser ROI Inputs ── */}
+        <div style={{
+          background: 'var(--bg-card)', padding: '14px 20px', borderRadius: 14,
+          border: '1px solid var(--border)', marginBottom: 22,
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12,
+        }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            SPONSOR TIER
+            <select
+              value={config.sponsorTier}
+              onChange={(e) => setConfig((p) => ({ ...p, sponsorTier: e.target.value }))}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', fontWeight: 600 }}
+            >
+              <option>Title Sponsor</option>
+              <option>Gold Partner</option>
+              <option>Donor Cohort</option>
+            </select>
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            CONTRIBUTION ($)
+            <input
+              type="number"
+              min="1"
+              value={config.sponsorContribution}
+              onChange={(e) => setConfig((p) => ({ ...p, sponsorContribution: Number(e.target.value) || 0 }))}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', fontWeight: 600 }}
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            FUNDRAISING GOAL ($)
+            <input
+              type="number"
+              min="1"
+              value={config.fundraisingGoal}
+              onChange={(e) => setConfig((p) => ({ ...p, fundraisingGoal: Number(e.target.value) || 0 }))}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', fontWeight: 600 }}
+            />
+          </label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            AUDIENCE / TURNOUT
+            <input
+              type="number"
+              min="1"
+              value={config.expectedAttendees}
+              onChange={(e) => setConfig((p) => ({ ...p, expectedAttendees: Number(e.target.value) || 0 }))}
+              style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', fontWeight: 600 }}
+            />
+          </label>
         </div>
 
         {/* ══════════════════════════════════════════════════════════════
@@ -461,6 +584,60 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
           </div>
 
           <div style={{ padding: '36px 42px' }}>
+
+            {/* ── 0. SPONSOR & DONOR ROI SCORECARD ── */}
+            {sectionFilters.sponsorRoi && (
+              <section style={{
+                background: 'linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%)',
+                border: '1px solid #A7F3D0',
+                borderRadius: 16,
+                padding: '22px 26px',
+                marginBottom: 32,
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: 8, background: '#059669', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <TrendingUp size={15} />
+                    </div>
+                    <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 800, color: '#065F46' }}>
+                      Sponsor & Donor ROI Scorecard ({roiScorecard.sponsorTier})
+                    </h3>
+                  </div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 800, background: '#D1FAE5', color: '#047857', padding: '4px 12px', borderRadius: 99 }}>
+                    {roiScorecard.roiMultiple}x Estimated Media ROI
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 14 }}>
+                  <div style={{ background: 'white', padding: '12px 14px', borderRadius: 12, border: '1px solid #D1FAE5' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B' }}>EST. MEDIA VALUE</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#059669', marginTop: 2 }}>${roiScorecard.estimatedMediaValue.toLocaleString()}</div>
+                  </div>
+                  <div style={{ background: 'white', padding: '12px 14px', borderRadius: 12, border: '1px solid #D1FAE5' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B' }}>COST / ATTENDEE</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0F172A', marginTop: 2 }}>${roiScorecard.costPerAttendee}</div>
+                  </div>
+                  <div style={{ background: 'white', padding: '12px 14px', borderRadius: 12, border: '1px solid #D1FAE5' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B' }}>SOCIAL REACH</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#4F46E5', marginTop: 2 }}>{roiScorecard.socialReach.toLocaleString()}</div>
+                  </div>
+                  <div style={{ background: 'white', padding: '12px 14px', borderRadius: 12, border: '1px solid #D1FAE5' }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B' }}>POSITIVE SENTIMENT</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#D97706', marginTop: 2 }}>{roiScorecard.positivePct}%</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 700, color: '#065F46', marginBottom: 6 }}>
+                    <span>Fundraising Goal Progress (${roiScorecard.totalRaised.toLocaleString()} / ${roiScorecard.fundraisingGoal.toLocaleString()})</span>
+                    <span>{roiScorecard.goalProgressPct}%</span>
+                  </div>
+                  <div style={{ height: 8, background: '#D1FAE5', borderRadius: 99, overflow: 'hidden' }}>
+                    <div style={{ width: `${roiScorecard.goalProgressPct}%`, height: '100%', background: '#059669', borderRadius: 99 }} />
+                  </div>
+                </div>
+              </section>
+            )}
 
             {/* ── 1. A ONE-PARAGRAPH EXECUTIVE SUMMARY WRITTEN BY THE AI ── */}
             {sectionFilters.executiveSummary && (

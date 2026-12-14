@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Topbar from '../components/Topbar';
 import {
-  getCheckinAttendees,
-  getCheckinLiveStats,
   getFinancialOverview,
+  getQuotations,
+  refreshQuotations,
   getSocialBuzzData,
   getEventSchedule,
   saveEventScheduleItem,
@@ -38,7 +38,7 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
   };
   const realTodayStr = getLocalTodayString();
 
-  const [checkinStats, setCheckinStats] = useState(null);
+  const [quotes, setQuotes] = useState([]);
   const [finStats, setFinStats] = useState(null);
   const [buzzData, setBuzzData] = useState(null);
   const [schedule, setSchedule] = useState([]);
@@ -69,8 +69,8 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
 
   const loadData = async () => {
     try {
-      const attendees = await getCheckinAttendees();
-      setCheckinStats(getCheckinLiveStats(attendees));
+      await refreshQuotations();
+      setQuotes(getQuotations());
       setFinStats(await getFinancialOverview());
       setBuzzData(getSocialBuzzData());
       setSchedule(getEventSchedule());
@@ -215,20 +215,19 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const checkedIn = checkinStats?.checkedIn || 9;
-  const totalGuests = checkinStats?.total || 15;
-  const remainingGuests = totalGuests - checkedIn;
-  const checkInPct = totalGuests > 0 ? Math.round((checkedIn / totalGuests) * 100) : 60;
+  const totalQuotes = quotes.length;
+  const acceptedQuotes = quotes.filter((q) => q.status === 'Accepted').length;
+  const acceptancePct = totalQuotes > 0 ? Math.round((acceptedQuotes / totalQuotes) * 100) : 0;
 
-  const revenue = finStats?.totalInvoiced || 669338;
+  const revenue = finStats?.totalInvoiced || 0;
   const profitMargin = finStats?.profitMargin || 56.2;
-  const netProfit = finStats?.netProfit || 375938;
+  const netProfit = finStats?.netProfit || 0;
   const socialReach = Math.round((buzzData?.metrics?.potentialReach || 524000) / 1000);
   const sentimentPct = buzzData?.metrics?.sentiment?.positivePct || 87;
 
   // Gauge calculations (perimeter 2 * PI * 54 ≈ 339.292)
   const circumference = 339.292;
-  const strokeDash = (checkInPct / 100) * circumference;
+  const strokeDash = (acceptancePct / 100) * circumference;
 
   // Calendar calculations
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -277,27 +276,27 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
             </div>
             <div className="eb-hero-sub">
               {activeHeroSession ? (
-                <>Stage: <strong>{activeHeroSession.stage || 'Main Amphitheater'}</strong> · {activeHeroSession.speaker ? `Speaker: ${activeHeroSession.speaker} · ` : ''}{checkedIn} of {totalGuests} guests admitted.</>
+                <>Stage: <strong>{activeHeroSession.stage || 'Main Amphitheater'}</strong> · {activeHeroSession.speaker ? `Speaker: ${activeHeroSession.speaker} · ` : ''}{acceptedQuotes} of {totalQuotes} sponsor/client proposals accepted.</>
               ) : (
-                <>{checkedIn} of {totalGuests} guests admitted.</>
+                <>{acceptedQuotes} of {totalQuotes} sponsor/client proposals accepted.</>
               )}
             </div>
             <div className="eb-hero-sub">
-              Schedule edits stay in this browser. Check-ins, quotations, gallery, portfolio, and finance records sync to your account.
+              Schedule edits stay in this browser. Quotations, gallery, portfolio, and ROI reports sync to your account.
             </div>
             <div className="eb-hero-actions">
-              <button className="eb-btn-hero-primary" onClick={() => navigate('/checkin')}>
-                Open check-in
+              <button className="eb-btn-hero-primary" onClick={() => navigate('/report-builder')}>
+                Sponsor ROI Report
               </button>
-              <button className="eb-btn-hero-secondary" onClick={() => navigate('/report-builder')}>
-                Build report
+              <button className="eb-btn-hero-secondary" onClick={() => navigate('/quotations')}>
+                Open quotations
               </button>
             </div>
           </div>
 
-          {/* White Checked In Gauge Card */}
+          {/* White Proposal Acceptance Gauge Card */}
           <div className="eb-gauge-card">
-            <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${checkInPct} percent checked in`}>
+            <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${acceptancePct} percent accepted`}>
               <circle cx="66" cy="66" r="54" fill="none" stroke="#DDF7EC" strokeWidth="14" />
               <circle
                 cx="66"
@@ -311,13 +310,13 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
                 transform="rotate(-90 66 66)"
               />
               <text x="66" y="74" textAnchor="middle" fontFamily="'Sora', sans-serif" fontWeight="700" fontSize="26" fill="#0E1020">
-                {checkInPct}%
+                {acceptancePct}%
               </text>
             </svg>
             <div>
-              <div className="eb-gauge-label">CHECKED IN</div>
-              <div className="eb-gauge-val">{checkedIn} of {totalGuests}</div>
-              <div className="eb-gauge-sub">{remainingGuests} guests still to arrive</div>
+              <div className="eb-gauge-label">PROPOSAL ACCEPTANCE</div>
+              <div className="eb-gauge-val">{acceptedQuotes} of {totalQuotes}</div>
+              <div className="eb-gauge-sub">{totalQuotes - acceptedQuotes} awaiting sponsor sign-off</div>
             </div>
           </div>
         </section>
@@ -343,20 +342,20 @@ export default function Dashboard({ sidebarOpen, setSidebarOpen }) {
             </div>
           </div>
 
-          {/* Card 2: Check-in Rate (Light Emerald) */}
+          {/* Card 2: Proposal Acceptance Rate (Light Emerald) */}
           <div className="eb-kpi-card eb-kpi-checkin">
             <div className="eb-kpi-top">
-              <span className="eb-kpi-title" style={{ color: '#047857' }}>CHECK-IN RATE</span>
+              <span className="eb-kpi-title" style={{ color: '#047857' }}>SPONSOR CONVERSION</span>
               <span className="eb-kpi-icon-wrap" style={{ background: '#10B981', color: '#fff' }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="9" cy="8" r="4"></circle>
-                  <path d="M2 21a7 7 0 0 1 14 0M16 11l2 2 4-4"></path>
+                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path>
+                  <path d="M9 15l2 2 4-4"></path>
                 </svg>
               </span>
             </div>
-            <div className="eb-kpi-value">{checkInPct}%</div>
+            <div className="eb-kpi-value">{acceptancePct}%</div>
             <div className="eb-kpi-bottom">
-              <span className="eb-kpi-sub" style={{ color: '#047857' }}>{checkedIn} of {totalGuests} checked in</span>
+              <span className="eb-kpi-sub" style={{ color: '#047857' }}>{acceptedQuotes} of {totalQuotes} accepted</span>
               <svg width="76" height="26" viewBox="0 0 84 28" aria-hidden="true">
                 <polyline points="0,24 14,20 28,21 42,15 56,12 70,10 84,6" fill="none" stroke="#10B981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>

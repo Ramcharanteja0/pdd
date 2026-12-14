@@ -8,7 +8,6 @@ const Register = lazy(() => import('./pages/Register'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Quotations = lazy(() => import('./pages/Quotations'));
-const CheckinDesk = lazy(() => import('./pages/CheckinDesk'));
 const SocialBuzz = lazy(() => import('./pages/SocialBuzz'));
 const ReportBuilder = lazy(() => import('./pages/ReportBuilder'));
 const ComparisonPortfolio = lazy(() => import('./pages/ComparisonPortfolio'));
@@ -17,7 +16,6 @@ const Gallery = lazy(() => import('./pages/Gallery'));
 const PublicQuoteView = lazy(() => import('./pages/PublicQuoteView'));
 const PublicCaseStudyView = lazy(() => import('./pages/PublicCaseStudyView'));
 const TaskBoard = lazy(() => import('./pages/TaskBoard'));
-const AttendeeCheckin = lazy(() => import('./pages/AttendeeCheckin'));
 const AIChatAssistant = lazy(() => import('./components/AIChatAssistant'));
 
 function PageLoading() {
@@ -85,8 +83,6 @@ function AppShell() {
         <Routes>
           <Route path="/dashboard"       element={<Dashboard           sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
           <Route path="/quotations"      element={<Quotations          sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
-          <Route path="/checkin"         element={<CheckinDesk         sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
-          <Route path="/checkin-desk"    element={<CheckinDesk         sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
           <Route path="/social-buzz"     element={<SocialBuzz          sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
           <Route path="/report-builder"  element={<ReportBuilder       sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
           <Route path="/portfolio"       element={<ComparisonPortfolio  sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />} />
@@ -113,7 +109,6 @@ function AppRoutes() {
         <Route path="/quote/:id"        element={<PublicQuoteView />} />
         <Route path="/case-study/:id"   element={<PublicCaseStudyView />} />
         <Route path="/reset-password"   element={<ResetPassword />} />
-        <Route path="/attendee-checkin" element={<AttendeeCheckin />} />
         <Route path="/*"                element={<ProtectedRoute><AppShell /></ProtectedRoute>} />
       </Routes>
     </Suspense>
