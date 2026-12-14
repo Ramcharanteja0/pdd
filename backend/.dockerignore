@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.dump
+tests/
+scripts/
+migrations/
+README.md

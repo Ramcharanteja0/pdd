@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "CrowdIQ Mobile",
+    "slug": "crowdiq-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.crowdiq.platform",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "CrowdIQ uses your foreground location while checking in or viewing live event zone density on the venue map.",
+        "NSCameraUsageDescription": "CrowdIQ uses your camera to scan attendee QR passes at event check-in gates."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePreciseLocation",
+            "NSPrivacyCollectedDataTypeLinked": false,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          }
+        ],
+        "NSPrivacyAccessedAPITypes": []
+      }
+    },
+    "android": {
+      "package": "ai.crowdiq.platform",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CrowdIQ uses your location while checking in or viewing live event zone density."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CrowdIQ uses your camera to scan attendee QR passes at event check-in gates."
+        }
+      ],
+      "expo-secure-store"
+    ]
+  }
+}
