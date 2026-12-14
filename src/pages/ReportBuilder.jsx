@@ -147,15 +147,21 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
     const content = document.getElementById('branded-report-container');
     if (!content) { window.print(); return; }
     const printWindow = window.open('', '_blank');
-    printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Event Report</title><style>
-      body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; background: #fff; color: #0F172A; font-size: 11pt; }
+    if (!printWindow) { window.print(); return; }
+    const styleTags = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((el) => el.outerHTML)
+      .join('\n');
+    printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${config.eventName || 'Event Report'}</title>${styleTags}<style>
+      :root { --bg-card: #ffffff; --bg: #f8fafc; --border: #e2e8f0; --text-primary: #0f172a; --text-muted: #64748b; --text-secondary: #475569; }
+      body { margin: 0; padding: 24px; font-family: 'DM Sans', system-ui, sans-serif; background: #fff; color: #0F172A; font-size: 11pt; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
-      @page { size: A4 portrait; margin: 15mm 20mm; }
-      table, tr, td, th { page-break-inside: avoid; }
-    </style></head><body>${content.innerHTML}</body></html>`);
+      #branded-report-container { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+      @page { size: A4 portrait; margin: 12mm 14mm; }
+      table, tr, td, th, section { page-break-inside: avoid; }
+    </style></head><body><div id="branded-report-container">${content.innerHTML}</div></body></html>`);
     printWindow.document.close();
     printWindow.focus();
-    printWindow.print();
+    setTimeout(() => { printWindow.print(); }, 350);
   };
 
   const handleCopyLink = () => {
