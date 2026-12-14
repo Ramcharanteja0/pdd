@@ -31,29 +31,69 @@ export default function ResetPassword() {
       return;
     }
 
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const urlErrorDesc = searchParams.get('error_description') || hashParams.get('error_description');
+    if (urlErrorDesc) {
+      setErrorMsg(urlErrorDesc.replace(/\+/g, ' '));
+      setStatus('invalid');
+      return;
+    }
+
+    let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
+      if (active && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session) {
         setSessionReady(true);
       }
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setSessionReady(true);
-    });
+    const initRecovery = async () => {
+      const code = searchParams.get('code');
+      const tokenHash = searchParams.get('token_hash');
+      const type = searchParams.get('type');
+      if (code) {
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+        if (active && data?.session) {
+          setSessionReady(true);
+          return;
+        }
+        if (active && error) {
+          setErrorMsg(error.message);
+          setStatus('invalid');
+          return;
+        }
+      } else if (tokenHash && type === 'recovery') {
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        if (active && data?.session) {
+          setSessionReady(true);
+          return;
+        }
+        if (active && error) {
+          setErrorMsg(error.message);
+          setStatus('invalid');
+          return;
+        }
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (active && session) setSessionReady(true);
+    };
 
-    // If no session is detected within 4s, mark the link as invalid/expired
+    initRecovery();
+
+    // If no session is detected within 6s, mark the link as invalid/expired
     const timeout = setTimeout(() => {
+      if (!active) return;
       setSessionReady(s => {
         if (!s) setStatus('invalid');
         return s;
       });
-    }, 4000);
+    }, 6000);
 
     return () => {
+      active = false;
       subscription.unsubscribe();
       clearTimeout(timeout);
     };
-  }, [isLocalFlow, urlToken, urlEmail, verifyResetToken]);
+  }, [isLocalFlow, urlToken, urlEmail, verifyResetToken, searchParams]);
 
   const getStrength = (pw) => {
     let score = 0;
@@ -324,7 +364,7 @@ export default function ResetPassword() {
               Reset Link Expired
             </h1>
             <p style={{ color: 'var(--text-muted)', marginBottom: 28, fontSize: '0.9rem', lineHeight: 1.6 }}>
-              This reset link has expired or was already used. Reset links are valid for 1 hour.
+              {errorMsg || 'This reset link has expired or was already used. Reset links are valid for 1 hour.'}
             </p>
             <button
               className="rp-submit"

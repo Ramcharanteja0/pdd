@@ -45,10 +45,12 @@ class Settings:
         self.jwt_expires_minutes: int = int(os.getenv("JWT_EXPIRES_MINUTES", "1440"))
 
         self.port: int = int(os.getenv("PORT", "4000"))
-        # CORS: "*" for all, or a comma separated list.
-        raw_origins = os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173"
+        # CORS: comma-separated list from CORS_ORIGINS (or ALLOWED_ORIGINS / FRONTEND_URL).
+        raw_origins = (
+            os.getenv("CORS_ORIGINS")
+            or os.getenv("ALLOWED_ORIGINS")
+            or os.getenv("FRONTEND_URL")
+            or "http://localhost:5173,http://127.0.0.1:5173"
         )
         self.cors_origins: list[str] = [
             o.strip() for o in raw_origins.split(",") if o.strip()
