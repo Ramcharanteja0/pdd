@@ -5,7 +5,14 @@ const firstRow = (data) => (Array.isArray(data) ? data[0] : data);
 
 export async function fetchTasks() {
   const response = await fetchBackend(`/api/postgrest/event_tasks?select=*&event_id=eq.${EVENT_ID}&order=created_at.desc`);
-  if (!response.ok) throw new Error('Failed to fetch tasks');
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const body = await response.json();
+      detail = body?.detail || body?.error || '';
+    } catch { /* ignore */ }
+    throw new Error(`Failed to fetch tasks${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`);
+  }
   return await response.json();
 }
 

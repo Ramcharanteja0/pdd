@@ -87,10 +87,10 @@ export default function TaskBoard({ sidebarOpen, setSidebarOpen }) {
     setError('');
     try {
       setTasks(await fetchTasks());
-      setDataMode(getSupabaseConnectionMode());
+      setDataMode('connected');
     } catch (loadError) {
       console.error('Task board could not be loaded:', loadError);
-      setError('Tasks could not be loaded. Check your connection and try again.');
+      setError(loadError?.message || 'Tasks could not be loaded. Check your connection and try again.');
       setDataMode(getSupabaseConnectionMode());
     } finally {
       setLoading(false);

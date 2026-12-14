@@ -71,12 +71,12 @@ export const getSupabaseConnectionMode = () => (
 (async () => {
   try {
     const cached = sessionStorage.getItem(PROBE_KEY);
-    if (cached !== null) {
-      remoteAvailable = cached === 'true';
+    if (cached === 'true') {
+      remoteAvailable = true;
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const [authResponse, backendResponse] = await Promise.all([
       fetch(`${supabaseUrl}/auth/v1/settings`, {
         headers: { apikey: supabaseKey },
@@ -88,10 +88,14 @@ export const getSupabaseConnectionMode = () => (
     ]);
     clearTimeout(timer);
     remoteAvailable = authResponse.ok && backendResponse.ok;
+    if (remoteAvailable) {
+      sessionStorage.setItem(PROBE_KEY, 'true');
+    } else {
+      sessionStorage.removeItem(PROBE_KEY);
+    }
   } catch {
     remoteAvailable = false;
-  } finally {
-    sessionStorage.setItem(PROBE_KEY, String(remoteAvailable));
+    sessionStorage.removeItem(PROBE_KEY);
   }
 })();
 
