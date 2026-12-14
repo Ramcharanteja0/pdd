@@ -382,8 +382,8 @@ The client shall ensure unobstructed vehicle dock access for production logistic
   };
 }
 
-export function suggestLineItemsAI({ eventType = 'festival', expectedScale = 1000 }) {
-  const library = getLineItemsLibrary();
+export async function suggestLineItemsAI({ eventType = 'festival', expectedScale = 1000 }) {
+  const library = await getLineItemsLibrary();
   let suggested;
 
   if (eventType === 'gala' || eventType === 'corporate') {

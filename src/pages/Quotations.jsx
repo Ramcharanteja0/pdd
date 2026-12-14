@@ -67,8 +67,11 @@ export default function Quotations({ sidebarOpen, setSidebarOpen }) {
   }, []);
 
   const loadData = () => {
-    setQuotes(getQuotations());
-    setLibrary(getLineItemsLibrary());
+    const nextQuotes = getQuotations();
+    setQuotes(Array.isArray(nextQuotes) ? nextQuotes : []);
+    getLineItemsLibrary()
+      .then((items) => setLibrary(Array.isArray(items) ? items : []))
+      .catch((err) => console.error('Unable to load catalog items:', err));
   };
 
   const handleOpenBuilder = (quoteToEdit = null) => {
@@ -153,16 +156,21 @@ export default function Quotations({ sidebarOpen, setSidebarOpen }) {
   // AI Action 2: Suggest Line Items
   const handleSuggestItemsWithAI = () => {
     setIsSuggestingItems(true);
-    setTimeout(() => {
-      const suggested = suggestLineItemsAI({
-        eventType: formData.eventName.toLowerCase().includes('gala') ? 'gala' : 'festival',
-        expectedScale: 1500,
-      });
-      setFormData(prev => ({
-        ...prev,
-        items: [...prev.items, ...suggested],
-      }));
-      setIsSuggestingItems(false);
+    setTimeout(async () => {
+      try {
+        const suggested = await suggestLineItemsAI({
+          eventType: formData.eventName.toLowerCase().includes('gala') ? 'gala' : 'festival',
+          expectedScale: 1500,
+        });
+        setFormData(prev => ({
+          ...prev,
+          items: [...prev.items, ...(Array.isArray(suggested) ? suggested : [])],
+        }));
+      } catch (err) {
+        console.error('Unable to suggest line items:', err);
+      } finally {
+        setIsSuggestingItems(false);
+      }
     }, 450);
   };
 
@@ -183,10 +191,10 @@ export default function Quotations({ sidebarOpen, setSidebarOpen }) {
     setShowBuilderModal(false);
   };
 
-  const handleSaveNewLibraryItem = (e) => {
+  const handleSaveNewLibraryItem = async (e) => {
     e.preventDefault();
     if (!newItemForm.name) return;
-    saveLineItemToLibrary(newItemForm);
+    await saveLineItemToLibrary(newItemForm);
     setNewItemForm({
       category: 'Venue & Staging',
       name: '',
@@ -194,7 +202,8 @@ export default function Quotations({ sidebarOpen, setSidebarOpen }) {
       defaultRate: 25000,
       description: '',
     });
-    setLibrary(getLineItemsLibrary());
+    const updatedLibrary = await getLineItemsLibrary();
+    setLibrary(Array.isArray(updatedLibrary) ? updatedLibrary : []);
     setShowItemLibraryModal(false);
   };
 
