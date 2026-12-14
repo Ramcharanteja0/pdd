@@ -111,7 +111,14 @@ async function fetchRemoteRows(table, orderColumn = 'created_at') {
   const response = await fetchBackend(
     `/api/postgrest/${encodeURIComponent(table)}?select=*&order=${encodeURIComponent(orderColumn)}.desc`,
   );
-  if (!response.ok) throw new Error(`Failed to read ${table}`);
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const body = await response.json();
+      detail = body?.detail || body?.error || '';
+    } catch { /* ignore */ }
+    throw new Error(`Failed to read ${table}${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`);
+  }
   return await response.json();
 }
 
