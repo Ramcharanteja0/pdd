@@ -125,7 +125,10 @@ class SupabaseClient:
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
-            raise BackendError(503, "Organization membership store is unavailable.") from exc
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable ({type(exc).__name__}).",
+            ) from exc
         if response.status_code >= 400:
             raise BackendError(
                 503,
@@ -153,7 +156,10 @@ class SupabaseClient:
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
-            raise BackendError(503, "Organization membership store is unavailable.") from exc
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable ({type(exc).__name__}).",
+            ) from exc
         if response.status_code >= 400:
             raise BackendError(
                 503,
@@ -178,7 +184,10 @@ class SupabaseClient:
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
-            raise BackendError(503, "Organization membership store is unavailable.") from exc
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable ({type(exc).__name__}).",
+            ) from exc
         if response.status_code >= 400:
             raise BackendError(
                 503,
@@ -307,7 +316,10 @@ class SupabaseClient:
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
-            raise BackendError(503, "Organization membership store is unavailable.") from exc
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable ({type(exc).__name__}).",
+            ) from exc
         if response.status_code >= 400:
             raise BackendError(
                 503,
@@ -332,7 +344,10 @@ class SupabaseClient:
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
-            raise BackendError(503, "Organization membership store is unavailable.") from exc
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable ({type(exc).__name__}).",
+            ) from exc
         if response.status_code >= 400:
             raise BackendError(
                 503,
