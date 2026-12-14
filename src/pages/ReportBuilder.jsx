@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, Printer, Download, Check, Copy, Award, Quote, CheckCircle2, Heart, Repeat2, ThumbsUp, ThumbsDown, Star, Image as ImageIcon, Video, AlertTriangle, Compass, SlidersHorizontal, ShieldCheck, Camera, TrendingUp, Share2 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Topbar from '../components/Topbar';
 import {
   getFinancialOverview,
@@ -234,7 +233,6 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
 
   const buzzMetrics = buzzData?.metrics || {};
   const buzzSentiment = buzzMetrics.sentiment || {};
-  const curveData = [];
 
   const roiScorecard = computeSponsorRoiScorecard({
     expectedAttendees: config.expectedAttendees,
@@ -244,16 +242,6 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
     quotes,
     buzzStats: buzzData,
   });
-
-  const headlines = reportData?.headlineNumbers || {
-    attendees: roiScorecard.expectedAttendees,
-    registered: roiScorecard.expectedAttendees,
-    checkInRate: 100,
-    peakHour: '—',
-    peakHourlyEntries: 0,
-    avgArrivalTime: '—',
-    avgGateTransitTime: '—',
-  };
 
   const buzz = reportData?.buzzNumbers || {
     totalPosts: buzzMetrics.totalMentions || 0,
@@ -682,7 +670,7 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
                   fontWeight: 500,
                 }}>
                   {reportData?.oneParagraphSummary || (
-                    `${config.eventName} recorded ${headlines.attendees.toLocaleString()} checked-in attendees (${headlines.checkInRate}%). Public monitoring captured ${buzz.totalPosts.toLocaleString()} posts with ${buzz.potentialReach.toLocaleString()} interactions and ${sentiment.positivePct}% positive sentiment.`
+                    `${config.eventName} reached ${roiScorecard.expectedAttendees.toLocaleString()} attendees with ${roiScorecard.roiMultiple}x estimated Sponsor Media ROI ($${roiScorecard.estimatedMediaValue.toLocaleString()} EMV) and ${roiScorecard.goalProgressPct}% fundraising goal attainment. Public monitoring captured ${buzz.totalPosts.toLocaleString()} posts with ${buzz.potentialReach.toLocaleString()} impressions and ${sentiment.positivePct}% positive sentiment.`
                   )}
                 </p>
               </div>
@@ -704,7 +692,7 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
                     Headline Numbers
                   </h3>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Verified attendance, check-in velocity & gate ingress timing
+                    Audience reach, sponsor media ROI & committed proposals
                   </span>
                 </div>
 
@@ -712,118 +700,86 @@ export default function ReportBuilder({ sidebarOpen, setSidebarOpen }) {
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
                   gap: 16,
-                  marginBottom: 20,
+                  marginBottom: 8,
                 }}>
-                  {/* Attendees */}
+                  {/* Audience Turnout */}
                   <div style={{
                     background: 'var(--bg)', borderRadius: 14, padding: '18px 20px',
                     border: '1px solid var(--border)', borderTop: '3px solid #6366F1',
                   }}>
                     <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      TOTAL ATTENDEES
+                      AUDIENCE TURNOUT
                     </div>
                     <div style={{
                       fontFamily: 'var(--font-display)',
                       fontSize: '1.8rem', fontWeight: 900,
                       color: 'var(--text-primary)', marginTop: 4, lineHeight: 1.1,
                     }}>
-                      {headlines.attendees.toLocaleString()}
+                      {roiScorecard.expectedAttendees.toLocaleString()}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 600, marginTop: 6 }}>
-                      ● On-site verified turnstile headcount
+                      ● ${roiScorecard.costPerAttendee} effective cost per attendee
                     </div>
                   </div>
 
-                  {/* Check-in Rate */}
+                  {/* Sponsor Media ROI */}
                   <div style={{
                     background: 'var(--bg)', borderRadius: 14, padding: '18px 20px',
                     border: '1px solid var(--border)', borderTop: '3px solid #10B981',
                   }}>
                     <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      CHECK-IN RATE
+                      SPONSOR MEDIA ROI
                     </div>
                     <div style={{
                       fontFamily: 'var(--font-display)',
                       fontSize: '1.8rem', fontWeight: 900,
                       color: '#059669', marginTop: 4, lineHeight: 1.1,
                     }}>
-                      {headlines.checkInRate}%
+                      {roiScorecard.roiMultiple}x
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600, marginTop: 6 }}>
-                      {headlines.attendees.toLocaleString()} checked in vs {headlines.registered.toLocaleString()} registered
+                      ${roiScorecard.estimatedMediaValue.toLocaleString()} EMV vs ${roiScorecard.sponsorContribution.toLocaleString()} spend
                     </div>
                   </div>
 
-                  {/* Peak Hour */}
+                  {/* Goal Attainment */}
                   <div style={{
                     background: 'var(--bg)', borderRadius: 14, padding: '18px 20px',
                     border: '1px solid var(--border)', borderTop: '3px solid #F59E0B',
                   }}>
                     <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      PEAK INGRESS HOUR
-                    </div>
-                    <div style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '1.4rem', fontWeight: 900,
-                      color: 'var(--text-primary)', marginTop: 6, lineHeight: 1.2,
-                    }}>
-                      {headlines.peakHour}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#D97706', fontWeight: 600, marginTop: 8 }}>
-                      ⚡ {headlines.peakHourlyEntries.toLocaleString()} entries / hr peak surge
-                    </div>
-                  </div>
-
-                  {/* Average Arrival Time */}
-                  <div style={{
-                    background: 'var(--bg)', borderRadius: 14, padding: '18px 20px',
-                    border: '1px solid var(--border)', borderTop: '3px solid #8B5CF6',
-                  }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      AVG ARRIVAL & TRANSIT
+                      GOAL ATTAINMENT
                     </div>
                     <div style={{
                       fontFamily: 'var(--font-display)',
                       fontSize: '1.8rem', fontWeight: 900,
                       color: 'var(--text-primary)', marginTop: 4, lineHeight: 1.1,
                     }}>
-                      {headlines.avgArrivalTime}
+                      {roiScorecard.goalProgressPct}%
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#D97706', fontWeight: 600, marginTop: 6 }}>
+                      ${roiScorecard.totalRaised.toLocaleString()} / ${roiScorecard.fundraisingGoal.toLocaleString()} target
+                    </div>
+                  </div>
+
+                  {/* Committed Proposals */}
+                  <div style={{
+                    background: 'var(--bg)', borderRadius: 14, padding: '18px 20px',
+                    border: '1px solid var(--border)', borderTop: '3px solid #8B5CF6',
+                  }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                      COMMITTED PROPOSALS
+                    </div>
+                    <div style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.8rem', fontWeight: 900,
+                      color: 'var(--text-primary)', marginTop: 4, lineHeight: 1.1,
+                    }}>
+                      {roiScorecard.acceptedProposals} / {roiScorecard.totalProposals}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#7C3AED', fontWeight: 600, marginTop: 6 }}>
-                      ⏱️ {headlines.avgGateTransitTime} avg queue transit per attendee
+                      ${roiScorecard.committedValue.toLocaleString()} accepted value
                     </div>
-                  </div>
-                </div>
-
-                {/* Gate Ingress Velocity Chart */}
-                <div style={{
-                  background: 'var(--bg-card)', border: '1px solid var(--border)',
-                  borderRadius: 14, padding: 20,
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <div>
-                      <h4 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        Arrival-Time Distribution Curve
-                      </h4>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                        Turnstile scan density plotted across arrival gates
-                      </p>
-                    </div>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#10B981', background: '#D1FAE5', padding: '3px 10px', borderRadius: 99 }}>
-                      {headlines.attendees.toLocaleString()} scans recorded
-                    </span>
-                  </div>
-
-                  <div style={{ height: 180, width: '100%' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={curveData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
-                        <XAxis dataKey="time" stroke="#94A3B8" fontSize={10} tickLine={false} />
-                        <YAxis stroke="#94A3B8" fontSize={10} tickLine={false} />
-                        <Tooltip contentStyle={{ background: '#0F172A', border: 'none', borderRadius: 8, color: 'white', fontSize: 11 }} />
-                        <Area type="monotone" dataKey="arrivals" stroke="#6366F1" strokeWidth={2.5} fill="#EEF2FF" />
-                      </AreaChart>
-                    </ResponsiveContainer>
                   </div>
                 </div>
               </div>
