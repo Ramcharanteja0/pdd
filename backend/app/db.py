@@ -58,6 +58,16 @@ class BackendError(Exception):
         self.detail = detail
 
 
+def supabase_service_headers(key: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Build Supabase service headers for both legacy JWTs and sb_secret_ keys."""
+    headers: dict[str, str] = {"apikey": key}
+    if not key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {key}"
+    if extra:
+        headers.update(extra)
+    return headers
+
+
 class SupabaseClient:
     """Stateless client mirroring the Supabase JS API used by the frontend."""
 
@@ -208,12 +218,13 @@ class SupabaseClient:
 
     # ── HTTP helpers ───────────────────────────────────────────────
     def _headers(self, prefer: str = "return=representation") -> dict[str, str]:
-        return {
-            "apikey": self.key,
-            "Authorization": f"Bearer {self.key}",
-            "Content-Type": "application/json",
-            "Prefer": prefer,
-        }
+        return supabase_service_headers(
+            self.key,
+            {
+                "Content-Type": "application/json",
+                "Prefer": prefer,
+            },
+        )
 
     def _raise(self, resp: httpx.Response) -> None:
         try:

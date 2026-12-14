@@ -8,6 +8,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.app.config import Settings
+from backend.app.db import supabase_service_headers
 from backend.app.main import _rate_windows, app
 from backend.scripts.smoke_test_hosted import SmokeConfig, load_smoke_config, run_hosted_smoke
 
@@ -79,6 +80,18 @@ class DeployConfigTests(unittest.TestCase):
         with patch.dict(os.environ, {"SMOKE_API_URL": "", "SMOKE_WEB_URL": ""}, clear=False):
             with self.assertRaisesRegex(RuntimeError, "SMOKE_API_URL"):
                 load_smoke_config()
+
+    def test_supabase_service_headers_handles_sb_secret_and_jwt(self) -> None:
+        secret_headers = supabase_service_headers("sb_secret_abc")
+        self.assertEqual(secret_headers, {"apikey": "sb_secret_abc"})
+        jwt_headers = supabase_service_headers("eyJhbGciOiJIUzI1NiJ9.payload.sig")
+        self.assertEqual(
+            jwt_headers,
+            {
+                "apikey": "eyJhbGciOiJIUzI1NiJ9.payload.sig",
+                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig",
+            },
+        )
 
 
 if __name__ == "__main__":

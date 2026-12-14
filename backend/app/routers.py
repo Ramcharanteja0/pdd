@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import realtime
 from .config import settings
-from .db import BackendError, TABLE_OWNER_COLUMNS, current_user_id, supabase
+from .db import BackendError, TABLE_OWNER_COLUMNS, current_user_id, supabase, supabase_service_headers
 from .deps import get_current_org, get_current_user, require_org_roles
 from .schemas import (
     AlertCreate,
@@ -277,10 +277,7 @@ async def proxy_user_data(
         else:
             raise HTTPException(status_code=400, detail="Update body must be a JSON object.")
 
-    headers = {
-        "apikey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
-    }
+    headers = supabase_service_headers(settings.supabase_service_role_key)
     for name in ("accept", "content-type", "prefer", "range", "if-match", "accept-profile", "content-profile"):
         value = request.headers.get(name)
         if value:
@@ -595,10 +592,7 @@ async def delete_account(
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.delete(
                 f"{settings.supabase_url}/auth/v1/admin/users/{user_id}",
-                headers={
-                    "apikey": settings.supabase_service_role_key,
-                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                },
+                headers=supabase_service_headers(settings.supabase_service_role_key),
             )
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503, detail="Authentication service is unavailable.") from exc
@@ -791,10 +785,7 @@ async def delete_account(
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.delete(
                 f"{settings.supabase_url}/auth/v1/admin/users/{user_id}",
-                headers={
-                    "apikey": settings.supabase_service_role_key,
-                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
-                },
+                headers=supabase_service_headers(settings.supabase_service_role_key),
             )
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503, detail="Authentication service is unavailable.") from exc
