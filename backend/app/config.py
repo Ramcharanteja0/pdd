@@ -15,7 +15,11 @@ class Settings:
 
     def __init__(self) -> None:
         self.environment: str = os.getenv("APP_ENV", "development").strip().lower()
-        self.supabase_url: str = os.getenv("SUPABASE_URL", "").rstrip("/")
+        raw_supabase_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+        for suffix in ("/rest/v1", "/auth/v1"):
+            if raw_supabase_url.endswith(suffix):
+                raw_supabase_url = raw_supabase_url[: -len(suffix)]
+        self.supabase_url: str = raw_supabase_url
         self.supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "")
         self.supabase_service_role_key: str = os.getenv(
             "SUPABASE_SERVICE_ROLE_KEY", ""

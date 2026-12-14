@@ -127,7 +127,10 @@ class SupabaseClient:
         except httpx.HTTPError as exc:
             raise BackendError(503, "Organization membership store is unavailable.") from exc
         if response.status_code >= 400:
-            raise BackendError(503, "Organization membership store is unavailable.")
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable (upstream {response.status_code}).",
+            )
         try:
             rows = response.json()
         except ValueError as exc:
@@ -152,7 +155,10 @@ class SupabaseClient:
         except httpx.HTTPError as exc:
             raise BackendError(503, "Organization membership store is unavailable.") from exc
         if response.status_code >= 400:
-            raise BackendError(503, "Organization membership store is unavailable.")
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable (upstream {response.status_code}).",
+            )
         rows = response.json()
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             raise BackendError(503, "Organization membership response is invalid.")
@@ -174,7 +180,10 @@ class SupabaseClient:
         except httpx.HTTPError as exc:
             raise BackendError(503, "Organization membership store is unavailable.") from exc
         if response.status_code >= 400:
-            raise BackendError(503, "Organization membership store is unavailable.")
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable (upstream {response.status_code}).",
+            )
         rows = response.json()
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             raise BackendError(503, "Organization membership response is invalid.")
@@ -300,7 +309,10 @@ class SupabaseClient:
         except httpx.HTTPError as exc:
             raise BackendError(503, "Organization membership store is unavailable.") from exc
         if response.status_code >= 400:
-            raise BackendError(503, "Organization membership store is unavailable.")
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable (upstream {response.status_code}).",
+            )
         rows = response.json()
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             raise BackendError(503, "Organization membership response is invalid.")
@@ -322,7 +334,10 @@ class SupabaseClient:
         except httpx.HTTPError as exc:
             raise BackendError(503, "Organization membership store is unavailable.") from exc
         if response.status_code >= 400:
-            raise BackendError(503, "Organization membership store is unavailable.")
+            raise BackendError(
+                503,
+                f"Organization membership store is unavailable (upstream {response.status_code}).",
+            )
         rows = response.json()
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             raise BackendError(503, "Organization membership response is invalid.")
