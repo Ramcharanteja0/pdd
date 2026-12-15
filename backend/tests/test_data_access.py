@@ -47,9 +47,9 @@ class SupabaseDataScopeTests(unittest.TestCase):
         self.client.select("incidents", eq=("id", "incident-1"))
 
         params = http_get.call_args.kwargs["params"]
-        self.assertEqual(params["owner_id"], f'eq."{self.user_id}"')
-        self.assertEqual(params["org_id"], f'eq."{self.org_id}"')
-        self.assertEqual(params["id"], 'eq."incident-1"')
+        self.assertEqual(params["owner_id"], f"eq.{self.user_id}")
+        self.assertEqual(params["org_id"], f"eq.{self.org_id}")
+        self.assertEqual(params["id"], "eq.incident-1")
 
     @patch("backend.app.db.httpx.post")
     def test_insert_overwrites_client_supplied_owner(self, http_post):
@@ -95,8 +95,8 @@ class SupabaseDataScopeTests(unittest.TestCase):
         self.client.delete_owned("checkin_sync")
 
         params = http_delete.call_args.kwargs["params"]
-        self.assertEqual(params["user_id"], f'eq."{self.user_id}"')
-        self.assertEqual(params["org_id"], f'eq."{self.org_id}"')
+        self.assertEqual(params["user_id"], f"eq.{self.user_id}")
+        self.assertEqual(params["org_id"], f"eq.{self.org_id}")
 
     def test_unverified_table_fails_closed_before_request(self):
         with (
@@ -137,6 +137,38 @@ class SupabaseDataScopeTests(unittest.TestCase):
             self.assertEqual(production_store.tables, {})
             with self.assertRaisesRegex(RuntimeError, "disabled in this environment"):
                 production_store.select("zones")
+
+    @patch("backend.app.db.httpx.get")
+    def test_memberships_lookup_uses_unquoted_uuids_and_logs_upstream_error(self, http_get):
+        http_get.return_value = self.response([{"org_id": self.org_id, "role": "owner"}])
+        with patch.object(settings, "verified_org_tables", {"memberships"}):
+            rows = self.client.memberships_for_user(self.user_id, self.org_id)
+
+        self.assertEqual(rows, [{"org_id": self.org_id, "role": "owner"}])
+        params = http_get.call_args.kwargs["params"]
+        self.assertEqual(params["user_id"], f"eq.{self.user_id}")
+        self.assertEqual(params["org_id"], f"eq.{self.org_id}")
+
+        bad_resp = Mock(status_code=400, text='{"code":"22P02","message":"invalid uuid"}')
+        http_get.return_value = bad_resp
+        with (
+            patch.object(settings, "verified_org_tables", {"memberships"}),
+            self.assertLogs("backend.app.db", level="ERROR") as logs,
+            self.assertRaisesRegex(BackendError, "upstream 400"),
+        ):
+            self.client.memberships_for_user(self.user_id, self.org_id)
+        self.assertIn("22P02", "\n".join(logs.output))
+
+    def test_sb_keys_omit_bearer_authorization_header(self):
+        from backend.app.db import supabase_service_headers
+
+        for key in ("sb_secret_test", "sb_publishable_test"):
+            headers = supabase_service_headers(key)
+            self.assertEqual(headers["apikey"], key)
+            self.assertNotIn("Authorization", headers)
+
+        jwt_headers = supabase_service_headers("eyJ.payload.sig")
+        self.assertEqual(jwt_headers["Authorization"], "Bearer eyJ.payload.sig")
 
 
 if __name__ == "__main__":

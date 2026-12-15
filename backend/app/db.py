@@ -59,9 +59,9 @@ class BackendError(Exception):
 
 
 def supabase_service_headers(key: str, extra: dict[str, str] | None = None) -> dict[str, str]:
-    """Build Supabase service headers for both legacy JWTs and sb_secret_ keys."""
+    """Build Supabase service headers for both legacy JWTs and sb_* API keys."""
     headers: dict[str, str] = {"apikey": key}
-    if not key.startswith("sb_secret_"):
+    if not key.startswith("sb_"):
         headers["Authorization"] = f"Bearer {key}"
     if extra:
         headers.update(extra)
@@ -98,25 +98,15 @@ class SupabaseClient:
 
     def _scope_params(self, table: str, params: dict[str, Any]) -> None:
         owner_column, user_id = self._owner(table)
-        params[owner_column] = f"eq.{self._v(user_id)}"
-        params["org_id"] = f"eq.{self._v(self._organization(table))}"
+        params[owner_column] = f"eq.{user_id}"
+        params["org_id"] = f"eq.{self._organization(table)}"
 
-    def memberships_for_user(
-        self, user_id: str, org_id: str | None = None
-    ) -> list[dict[str, Any]]:
-        """Read current membership rows without demo-store fallback or role caching."""
+    def _query_memberships(self, params: dict[str, str]) -> list[dict[str, Any]]:
+        """Query public.memberships directly without demo-store fallback."""
         if "memberships" not in settings.verified_org_tables:
             raise BackendError(503, "Organization memberships are not verified for API access.")
         if not self.key:
             raise BackendError(503, "Database service is not configured.")
-
-        params: dict[str, str] = {
-            "select": "org_id,role",
-            "user_id": f"eq.{self._v(user_id)}",
-            "limit": "2",
-        }
-        if org_id is not None:
-            params["org_id"] = f"eq.{self._v(org_id)}"
         try:
             response = httpx.get(
                 f"{self.base_url}/memberships",
@@ -130,6 +120,11 @@ class SupabaseClient:
                 f"Organization membership store is unavailable ({type(exc).__name__}).",
             ) from exc
         if response.status_code >= 400:
+            logger.error(
+                "Supabase memberships query failed (status=%s): %s",
+                response.status_code,
+                response.text[:500],
+            )
             raise BackendError(
                 503,
                 f"Organization membership store is unavailable (upstream {response.status_code}).",
@@ -142,61 +137,30 @@ class SupabaseClient:
             raise BackendError(503, "Organization membership response is invalid.")
         return rows
 
+    def memberships_for_user(
+        self, user_id: str, org_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Read current membership rows without demo-store fallback or role caching."""
+        params: dict[str, str] = {
+            "select": "org_id,role",
+            "user_id": f"eq.{user_id}",
+            "limit": "2",
+        }
+        if org_id is not None:
+            params["org_id"] = f"eq.{org_id}"
+        return self._query_memberships(params)
+
     def all_memberships_for_user(self, user_id: str) -> list[dict[str, Any]]:
         """Read all organization memberships for a user without demo fallback."""
-        if "memberships" not in settings.verified_org_tables:
-            raise BackendError(503, "Organization memberships are not verified for API access.")
-        if not self.key:
-            raise BackendError(503, "Database service is not configured.")
-        try:
-            response = httpx.get(
-                f"{self.base_url}/memberships",
-                params={"select": "org_id,role", "user_id": f"eq.{self._v(user_id)}"},
-                headers=self._headers(),
-                timeout=self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable ({type(exc).__name__}).",
-            ) from exc
-        if response.status_code >= 400:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable (upstream {response.status_code}).",
-            )
-        rows = response.json()
-        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-            raise BackendError(503, "Organization membership response is invalid.")
-        return rows
+        return self._query_memberships(
+            {"select": "org_id,role", "user_id": f"eq.{user_id}"}
+        )
 
     def org_member_roles(self, org_id: str) -> list[dict[str, Any]]:
         """List member user_ids and roles inside a single organization."""
-        if "memberships" not in settings.verified_org_tables:
-            raise BackendError(503, "Organization memberships are not verified for API access.")
-        if not self.key:
-            raise BackendError(503, "Database service is not configured.")
-        try:
-            response = httpx.get(
-                f"{self.base_url}/memberships",
-                params={"select": "user_id,role", "org_id": f"eq.{self._v(org_id)}"},
-                headers=self._headers(),
-                timeout=self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable ({type(exc).__name__}).",
-            ) from exc
-        if response.status_code >= 400:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable (upstream {response.status_code}).",
-            )
-        rows = response.json()
-        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-            raise BackendError(503, "Organization membership response is invalid.")
-        return rows
+        return self._query_memberships(
+            {"select": "user_id,role", "org_id": f"eq.{org_id}"}
+        )
 
     def select_for_org(self, table: str, org_id: str, user_id: str | None = None) -> list[dict[str, Any]]:
         """Read verified org-scoped rows directly without demo fallback."""
@@ -205,9 +169,9 @@ class SupabaseClient:
             raise BackendError(503, f"Table {table} is not verified for API access.")
         if not self.key:
             raise BackendError(503, "Database service is not configured.")
-        params: dict[str, str] = {"select": "*", "org_id": f"eq.{self._v(org_id)}"}
+        params: dict[str, str] = {"select": "*", "org_id": f"eq.{org_id}"}
         if user_id and owner_column:
-            params[owner_column] = f"eq.{self._v(user_id)}"
+            params[owner_column] = f"eq.{user_id}"
         try:
             response = httpx.get(
                 f"{self.base_url}/{table}",
@@ -278,9 +242,9 @@ class SupabaseClient:
         if limit is not None:
             params["limit"] = str(limit)
         if eq:
-            params[eq[0]] = f"eq.{self._v(eq[1])}"
+            params[eq[0]] = f"eq.{eq[1]}"
         for col, op, val in filters or []:
-            params[col] = f"{op}.{self._v(val)}"
+            params[col] = f"{op}.{val}"
         if or_filters:
             params["or"] = f"({','.join(f'{c}.{o}.{self._v(v)}' for c, o, v in or_filters)})"
         self._scope_params(table, params)
@@ -300,86 +264,7 @@ class SupabaseClient:
         columns: str = "*",
     ) -> dict[str, Any] | None:
         rows = self.select(table, columns=columns, eq=eq, limit=1)
-        return rows
-
-    def all_memberships_for_user(self, user_id: str) -> list[dict[str, Any]]:
-        """Read all organization memberships for a user without demo fallback."""
-        if "memberships" not in settings.verified_org_tables:
-            raise BackendError(503, "Organization memberships are not verified for API access.")
-        if not self.key:
-            raise BackendError(503, "Database service is not configured.")
-        try:
-            response = httpx.get(
-                f"{self.base_url}/memberships",
-                params={"select": "org_id,role", "user_id": f"eq.{self._v(user_id)}"},
-                headers=self._headers(),
-                timeout=self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable ({type(exc).__name__}).",
-            ) from exc
-        if response.status_code >= 400:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable (upstream {response.status_code}).",
-            )
-        rows = response.json()
-        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-            raise BackendError(503, "Organization membership response is invalid.")
-        return rows
-
-    def org_member_roles(self, org_id: str) -> list[dict[str, Any]]:
-        """List member user_ids and roles inside a single organization."""
-        if "memberships" not in settings.verified_org_tables:
-            raise BackendError(503, "Organization memberships are not verified for API access.")
-        if not self.key:
-            raise BackendError(503, "Database service is not configured.")
-        try:
-            response = httpx.get(
-                f"{self.base_url}/memberships",
-                params={"select": "user_id,role", "org_id": f"eq.{self._v(org_id)}"},
-                headers=self._headers(),
-                timeout=self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable ({type(exc).__name__}).",
-            ) from exc
-        if response.status_code >= 400:
-            raise BackendError(
-                503,
-                f"Organization membership store is unavailable (upstream {response.status_code}).",
-            )
-        rows = response.json()
-        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
-            raise BackendError(503, "Organization membership response is invalid.")
-        return rows
-
-    def select_for_org(self, table: str, org_id: str, user_id: str | None = None) -> list[dict[str, Any]]:
-        """Read verified org-scoped rows directly without demo fallback."""
-        owner_column = TABLE_OWNER_COLUMNS.get(table)
-        if table not in settings.verified_org_tables:
-            raise BackendError(503, f"Table {table} is not verified for API access.")
-        if not self.key:
-            raise BackendError(503, "Database service is not configured.")
-        params: dict[str, str] = {"select": "*", "org_id": f"eq.{self._v(org_id)}"}
-        if user_id and owner_column:
-            params[owner_column] = f"eq.{self._v(user_id)}"
-        try:
-            response = httpx.get(
-                f"{self.base_url}/{table}",
-                params=params,
-                headers=self._headers(),
-                timeout=self.timeout,
-            )
-        except httpx.HTTPError as exc:
-            raise BackendError(503, "Database is unavailable.") from exc
-        if response.status_code >= 400:
-            self._raise(response)
-        return response.json()[0] if rows else None
+        return rows[0] if rows else None
 
     def rpc(self, function_name: str, params: dict[str, Any]) -> Any:
         if not self.key:
@@ -423,7 +308,7 @@ class SupabaseClient:
         eq: tuple[str, Any],
     ) -> list[dict[str, Any]]:
         url = f"{self.base_url}/{table}"
-        params = {eq[0]: f"eq.{self._v(eq[1])}"}
+        params = {eq[0]: f"eq.{eq[1]}"}
         self._scope_params(table, params)
         owner_column, _ = self._owner(table)
         if owner_column in values or "user_id" in values or "org_id" in values:
@@ -441,7 +326,7 @@ class SupabaseClient:
 
     def delete(self, table: str, eq: tuple[str, Any]) -> None:
         url = f"{self.base_url}/{table}"
-        params = {eq[0]: f"eq.{self._v(eq[1])}"}
+        params = {eq[0]: f"eq.{eq[1]}"}
         self._scope_params(table, params)
         try:
             resp = httpx.delete(url, params=params, headers=self._headers(), timeout=self.timeout)
