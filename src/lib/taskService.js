@@ -1,19 +1,12 @@
-import { fetchBackend } from './backendFetch';
+import { buildBackendError, fetchBackend, normalizeListResponse } from './backendFetch';
 
 const EVENT_ID = 'current';
 const firstRow = (data) => (Array.isArray(data) ? data[0] : data);
 
 export async function fetchTasks() {
   const response = await fetchBackend(`/api/postgrest/event_tasks?select=*&event_id=eq.${EVENT_ID}&order=created_at.desc`);
-  if (!response.ok) {
-    let detail = '';
-    try {
-      const body = await response.json();
-      detail = body?.detail || body?.error || '';
-    } catch { /* ignore */ }
-    throw new Error(`Failed to fetch tasks${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`);
-  }
-  return await response.json();
+  if (!response.ok) throw await buildBackendError(response, 'read', 'event_tasks');
+  return normalizeListResponse(await response.json());
 }
 
 export async function createTask(task, createdBy) {

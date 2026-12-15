@@ -17,7 +17,7 @@ import {
   draftPaymentReminderWithOllama,
   generateComparisonInsightsWithOllama,
 } from './ollamaClient';
-import { fetchBackend } from './backendFetch';
+import { buildBackendError, fetchBackend, normalizeListResponse } from './backendFetch';
 
 const STORAGE_KEYS = {
   LINE_ITEMS: 'crowdiq_line_items_lib',
@@ -111,15 +111,8 @@ async function fetchRemoteRows(table, orderColumn = 'created_at') {
   const response = await fetchBackend(
     `/api/postgrest/${encodeURIComponent(table)}?select=*&order=${encodeURIComponent(orderColumn)}.desc`,
   );
-  if (!response.ok) {
-    let detail = '';
-    try {
-      const body = await response.json();
-      detail = body?.detail || body?.error || '';
-    } catch { /* ignore */ }
-    throw new Error(`Failed to read ${table}${detail ? ` (${response.status}: ${detail})` : ` (${response.status})`}`);
-  }
-  return await response.json();
+  if (!response.ok) throw await buildBackendError(response, 'read', table);
+  return normalizeListResponse(await response.json());
 }
 
 async function saveRemoteRow(table, row) {
@@ -129,7 +122,7 @@ async function saveRemoteRow(table, row) {
     headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
     body: JSON.stringify(payload),
   });
-  if (!response.ok) throw new Error(`Failed to save ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'save', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -139,7 +132,7 @@ async function deleteRemoteRow(table, id) {
     `/api/postgrest/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(id)}`,
     { method: 'DELETE' },
   );
-  if (!response.ok) throw new Error(`Failed to delete ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'delete', table);
 }
 
 async function updateRemoteRow(table, id, values) {
@@ -151,7 +144,7 @@ async function updateRemoteRow(table, id, values) {
       body: JSON.stringify(values),
     },
   );
-  if (!response.ok) throw new Error(`Failed to update ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'update', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }

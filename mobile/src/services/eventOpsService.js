@@ -1,4 +1,4 @@
-import { fetchBackend } from './backendFetch';
+import { asArray, buildBackendError, fetchBackend, normalizeListResponse } from './backendFetch';
 
 const CURRENCY_SYMBOLS = { USD: '$', INR: '₹', EUR: '€', GBP: '£', AED: 'د.إ' };
 
@@ -18,8 +18,8 @@ async function list(table, orderColumn = 'created_at') {
   const response = await fetchBackend(
     `/api/postgrest/${encodeURIComponent(table)}?select=*&order=${encodeURIComponent(orderColumn)}.desc`,
   );
-  if (!response.ok) throw new Error(`Failed to read ${table}`);
-  return await response.json();
+  if (!response.ok) throw await buildBackendError(response, 'read', table);
+  return normalizeListResponse(await response.json());
 }
 
 async function insert(table, row) {
@@ -28,7 +28,7 @@ async function insert(table, row) {
     headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: JSON.stringify(row),
   });
-  if (!response.ok) throw new Error(`Failed to insert ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'insert', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -42,7 +42,7 @@ async function upsert(table, row, onConflict = 'id') {
       body: JSON.stringify(row),
     },
   );
-  if (!response.ok) throw new Error(`Failed to save ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'save', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -52,7 +52,7 @@ async function remove(table, id) {
     `/api/postgrest/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(id)}`,
     { method: 'DELETE' },
   );
-  if (!response.ok) throw new Error(`Failed to delete ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'delete', table);
   return true;
 }
 
@@ -65,7 +65,7 @@ async function update(table, id, values) {
       body: JSON.stringify(values),
     },
   );
-  if (!response.ok) throw new Error(`Failed to update ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'update', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -79,7 +79,7 @@ function quoteFromDatabase(row) {
     valid_until: row.validity_date || '',
     phone: row.metadata?.client_phone || '',
     currency: row.metadata?.currency || 'INR',
-    items: (row.items || []).map((item) => ({
+    items: asArray(row.items).map((item) => ({
       ...item,
       qty: Number(item.qty ?? item.quantity) || 0,
       rate: Number(item.rate ?? item.unitRate) || 0,

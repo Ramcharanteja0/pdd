@@ -4,12 +4,12 @@
  */
 import { supabase } from './supabase';
 import { computeEventPulse, getSocialBuzzData } from './eventOperationsService';
-import { fetchBackend } from './backendFetch';
+import { buildBackendError, fetchBackend, normalizeListResponse } from './backendFetch';
 
 async function apiTableGet(table, query = '') {
   const response = await fetchBackend(`/api/postgrest/${encodeURIComponent(table)}${query}`);
-  if (!response.ok) throw new Error(`Failed to read ${table}`);
-  return await response.json();
+  if (!response.ok) throw await buildBackendError(response, 'read', table);
+  return normalizeListResponse(await response.json());
 }
 
 async function apiTablePost(table, row) {
@@ -18,7 +18,7 @@ async function apiTablePost(table, row) {
     headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: JSON.stringify(row),
   });
-  if (!response.ok) throw new Error(`Failed to create ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'create', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -32,7 +32,7 @@ async function apiTablePatch(table, id, values) {
       body: JSON.stringify(values),
     },
   );
-  if (!response.ok) throw new Error(`Failed to update ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'update', table);
   const data = await response.json();
   return Array.isArray(data) ? data[0] : data;
 }
@@ -42,7 +42,7 @@ async function apiTableDelete(table, id) {
     `/api/postgrest/${encodeURIComponent(table)}?id=eq.${encodeURIComponent(id)}`,
     { method: 'DELETE' },
   );
-  if (!response.ok) throw new Error(`Failed to delete ${table}`);
+  if (!response.ok) throw await buildBackendError(response, 'delete', table);
 }
 
 // ── ZONES ──────────────────────────────────────────────────
@@ -168,7 +168,7 @@ export async function saveEventInfo(event) {
     headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
     body: JSON.stringify(row),
   });
-  if (!response.ok) throw new Error('Failed to save user_events');
+  if (!response.ok) throw await buildBackendError(response, 'save', 'user_events');
   const saved = await response.json();
   const data = Array.isArray(saved) ? saved[0] : saved;
   return { ...data, ...(data.metadata || {}), id: 'current', date: data.event_date || '' };
@@ -197,7 +197,7 @@ export async function saveUserPreference(key, value) {
       updated_at: new Date().toISOString(),
     }),
   });
-  if (!response.ok) throw new Error('Failed to save user_preferences');
+  if (!response.ok) throw await buildBackendError(response, 'save', 'user_preferences');
   const saved = await response.json();
   const data = Array.isArray(saved) ? saved[0] : saved;
   return data.value;
