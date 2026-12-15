@@ -54,7 +54,19 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Organization-Id"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Organization-Id",
+        "Prefer",
+        "Range",
+        "If-Match",
+        "Accept",
+        "Accept-Profile",
+        "Content-Profile",
+        "apikey",
+        "x-client-info",
+    ],
 )
 
 app.include_router(router)

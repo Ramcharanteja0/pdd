@@ -93,6 +93,19 @@ class DeployConfigTests(unittest.TestCase):
             },
         )
 
+    def test_cors_preflight_allows_prefer_header_for_postgrest(self) -> None:
+        client = TestClient(app)
+        resp = client.options(
+            "/api/postgrest/gallery_media",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type,prefer",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("access-control-allow-origin"), "http://localhost:5173")
+
 
 if __name__ == "__main__":
     unittest.main()
