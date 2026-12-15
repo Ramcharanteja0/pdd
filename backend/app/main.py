@@ -118,7 +118,11 @@ async def authenticate_api_requests(request: Request, call_next):
     if scheme.lower() != "bearer" or not token.strip():
         return JSONResponse(
             status_code=401,
-            content={"detail": "A Supabase Auth bearer token is required."},
+            content={
+                "code": "AUTH_REQUIRED",
+                "message": "A Supabase Auth bearer token is required.",
+                "detail": "A Supabase Auth bearer token is required.",
+            },
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -127,7 +131,11 @@ async def authenticate_api_requests(request: Request, call_next):
     except HTTPException as exc:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail},
+            content={
+                "code": f"AUTH_{exc.status_code}",
+                "message": str(exc.detail),
+                "detail": exc.detail,
+            },
             headers=exc.headers,
         )
 
@@ -140,22 +148,47 @@ async def authenticate_api_requests(request: Request, call_next):
 
 
 # ── Global error handling middleware ───────────────────────────────
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "code": f"HTTP_{exc.status_code}",
+            "message": str(exc.detail),
+            "detail": exc.detail,
+        },
+        headers=exc.headers,
+    )
+
+
 @app.exception_handler(BackendError)
 async def backend_error_handler(_: Request, exc: BackendError) -> JSONResponse:
+    status_code = exc.status if 400 <= exc.status < 600 else 500
     return JSONResponse(
-        status_code=exc.status if 400 <= exc.status < 600 else 500,
-        content={"error": exc.message},
+        status_code=status_code,
+        content={"code": f"DB_{status_code}", "message": exc.message, "error": exc.message},
     )
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-    return JSONResponse(status_code=422, content={"error": "Validation failed.", "details": exc.errors()})
+    return JSONResponse(
+        status_code=422,
+        content={
+            "code": "VALIDATION_ERROR",
+            "message": "Validation failed.",
+            "error": "Validation failed.",
+            "details": exc.errors(),
+        },
+    )
 
 
 @app.exception_handler(Exception)
 async def unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(status_code=500, content={"error": "Internal server error."})
+    return JSONResponse(
+        status_code=500,
+        content={"code": "INTERNAL_ERROR", "message": "Internal server error.", "error": "Internal server error."},
+    )
 
 
 # The combined ASGI app that serves REST + Socket.IO.
