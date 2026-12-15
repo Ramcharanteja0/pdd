@@ -305,7 +305,7 @@ function emitAuth(event, session) {
   });
 }
 
-const localAuth = {
+const _localAuth = {
   async getSession() {
     return { data: { session: currentSession() }, error: null };
   },
@@ -649,14 +649,14 @@ export const supabase = {
     if (channel?._local) channel.unsubscribe();
   },
   auth: {
-    getSession: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.getSession(...args) : localAuth.getSession(...args)),
-    onAuthStateChange: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.onAuthStateChange(...args) : localAuth.onAuthStateChange(...args)),
-    signUp: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.signUp(...args) : localAuth.signUp(...args)),
-    signInWithPassword: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.signInWithPassword(...args) : localAuth.signInWithPassword(...args)),
-    signOut: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.signOut(...args) : localAuth.signOut(...args)),
-    resetPasswordForEmail: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.resetPasswordForEmail(...args) : localAuth.resetPasswordForEmail(...args)),
-    getUser: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.getUser(...args) : localAuth.getUser(...args)),
-    updateUser: (...args) => (remoteAvailable || !offlineDemoEnabled ? real.auth.updateUser(...args) : localAuth.updateUser(...args)),
+    getSession: (...args) => real.auth.getSession(...args),
+    onAuthStateChange: (...args) => real.auth.onAuthStateChange(...args),
+    signUp: (...args) => real.auth.signUp(...args),
+    signInWithPassword: (...args) => real.auth.signInWithPassword(...args),
+    signOut: (...args) => real.auth.signOut(...args),
+    resetPasswordForEmail: (...args) => real.auth.resetPasswordForEmail(...args),
+    getUser: (...args) => real.auth.getUser(...args),
+    updateUser: (...args) => real.auth.updateUser(...args),
   },
 };
 
