@@ -117,9 +117,21 @@ async function fetchRemoteRows(table, orderColumn = 'created_at') {
 
 async function saveRemoteRow(table, row) {
   const payload = { ...row };
-  const response = await fetchBackend(`/api/postgrest/${encodeURIComponent(table)}?on_conflict=id`, {
+  if (payload.id) {
+    const {
+      id,
+      user_id: _userId,
+      org_id: _orgId,
+      owner_id: _ownerId,
+      created_by: _createdBy,
+      ...patchValues
+    } = payload;
+    const updated = await updateRemoteRow(table, id, patchValues);
+    if (updated) return updated;
+  }
+  const response = await fetchBackend(`/api/postgrest/${encodeURIComponent(table)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' },
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
     body: JSON.stringify(payload),
   });
   if (!response.ok) throw await buildBackendError(response, 'save', table);

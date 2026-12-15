@@ -58,6 +58,8 @@ export default function Gallery({ sidebarOpen, setSidebarOpen }) {
   });
   const [uploadTab, setUploadTab] = useState('url'); // 'url' | 'file'
   const [filePreview, setFilePreview] = useState(null);
+  const [uploadError, setUploadError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Available event names
   const availableEvents = useMemo(() => {
@@ -175,8 +177,9 @@ export default function Gallery({ sidebarOpen, setSidebarOpen }) {
     }
   };
 
-// Canvas image compressor to ensure photos fit safely in browser storage (~50-90KB)
+// Canvas image compressor to keep photos safely under backend 1MB payload limit
 function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
+  const MAX_DATA_URL_CHARS = 650_000;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -192,17 +195,29 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
           height = maxHeight;
         }
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        let scale = 1;
+        let q = quality;
+        let dataUrl = '';
+        for (let attempt = 0; attempt < 5; attempt++) {
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          dataUrl = canvas.toDataURL('image/jpeg', q);
+          if (dataUrl.length <= MAX_DATA_URL_CHARS) break;
+          q = Math.max(0.4, q - 0.12);
+          scale *= 0.8;
+        }
+        if (dataUrl.length > 850_000) {
+          reject(new Error('Compressed image still exceeds upload size limit. Please choose a smaller image or Web URL.'));
+          return;
+        }
         resolve(dataUrl);
       };
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('Could not decode image file.'));
       img.src = e.target.result;
     };
-    reader.onerror = reject;
+    reader.onerror = () => reject(new Error('Could not read selected file.'));
     reader.readAsDataURL(file);
   });
 }
@@ -213,18 +228,15 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
     const file = e.target.files?.[0];
     if (file) {
       setIsCompressing(true);
+      setUploadError('');
       try {
         const compressed = await compressImage(file);
         setFilePreview(compressed);
         setUploadForm(prev => ({ ...prev, url: compressed }));
       } catch (err) {
-        console.warn('Canvas compression error, using fallback reader:', err);
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          setFilePreview(event.target.result);
-          setUploadForm(prev => ({ ...prev, url: event.target.result }));
-        };
-        reader.readAsDataURL(file);
+        setFilePreview(null);
+        setUploadForm(prev => ({ ...prev, url: '' }));
+        setUploadError(err.message || 'Image could not be processed. Try a smaller file or Web URL.');
       } finally {
         setIsCompressing(false);
       }
@@ -233,20 +245,22 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
 
   const handleSaveNewMedia = async (e) => {
     e.preventDefault();
+    setUploadError('');
     if (!uploadForm.title.trim()) {
-      alert('Please provide a title for this highlight.');
+      setUploadError('Please provide a title for this highlight.');
       return;
     }
-    const finalUrl = uploadTab === 'file' ? filePreview : uploadForm.url;
+    const finalUrl = uploadTab === 'file' ? filePreview : uploadForm.url.trim();
     if (!finalUrl) {
-      alert('Please upload an image file or provide a valid image URL.');
+      setUploadError('Please upload an image file or provide a valid image URL.');
       return;
     }
 
+    const resolvedEventName = uploadForm.eventName.trim() || availableEvents[0] || '';
     const newItem = {
       ...uploadForm,
       url: finalUrl,
-      eventName: uploadForm.eventName.trim(),
+      eventName: resolvedEventName,
       author: uploadForm.author.trim(),
       caption: uploadForm.caption.trim() || uploadForm.title,
       tag: uploadForm.tag.trim()
@@ -254,12 +268,17 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
         : '',
     };
 
+    setIsSaving(true);
     try {
       await saveGalleryItem(newItem);
       await loadData();
     } catch (error) {
-      setOperationError(`Media could not be saved: ${error.message}`);
+      const msg = error?.message || 'Unknown error';
+      setUploadError(`Media could not be saved: ${msg}`);
+      setOperationError(`Media could not be saved: ${msg}`);
       return;
+    } finally {
+      setIsSaving(false);
     }
     setShowUploadModal(false);
     setFilePreview(null);
@@ -444,9 +463,10 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <button
                 onClick={() => {
+                  setUploadError('');
                   setUploadForm(prev => ({
                     ...prev,
-                    eventName: selectedEvent !== 'All Events' ? selectedEvent : '',
+                    eventName: selectedEvent !== 'All Events' ? selectedEvent : (availableEvents[0] || ''),
                   }));
                   setShowUploadModal(true);
                 }}
@@ -861,7 +881,7 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
                     <label className="eb-form-label">Associated Event *</label>
                     <select
                       className="eb-form-input"
-                      value={uploadForm.eventName}
+                      value={uploadForm.eventName || availableEvents[0] || ''}
                       onChange={e => setUploadForm({ ...uploadForm, eventName: e.target.value })}
                     >
                       {availableEvents.map(evt => (
@@ -1024,12 +1044,18 @@ function compressImage(file, maxWidth = 1200, maxHeight = 800, quality = 0.78) {
                   </div>
                 </div>
 
+                {uploadError && (
+                  <div role="alert" className="alert alert-danger" style={{ margin: '0 24px 12px' }}>
+                    {uploadError}
+                  </div>
+                )}
+
                 <div className="eb-modal-footer">
-                  <button type="button" className="eb-btn-cancel" onClick={() => setShowUploadModal(false)}>
+                  <button type="button" className="eb-btn-cancel" onClick={() => { setUploadError(''); setShowUploadModal(false); }}>
                     Cancel
                   </button>
-                  <button type="submit" className="eb-btn-submit">
-                    Save Highlight
+                  <button type="submit" className="eb-btn-submit" disabled={isCompressing || isSaving}>
+                    {isSaving ? 'Saving...' : 'Save Highlight'}
                   </button>
                 </div>
               </form>

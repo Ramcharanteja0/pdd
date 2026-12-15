@@ -24,6 +24,8 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
 
   // Add event modal
   const [showAddModal, setShowAddModal] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [eventForm, setEventForm] = useState({
     name: '',
     date: '',
@@ -101,11 +103,16 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
 
   const handleSaveNewEvent = async (e) => {
     e.preventDefault();
-    if (!eventForm.name) return;
+    setModalError('');
+    if (!eventForm.name.trim()) {
+      setModalError('Event name is required.');
+      return;
+    }
 
     const netProfit = (Number(eventForm.revenue) || 0) - (Number(eventForm.expenses) || 0);
     const profitMargin = eventForm.revenue > 0 ? Math.round((netProfit / eventForm.revenue) * 1000) / 10 : 0;
 
+    setIsSaving(true);
     try {
       await savePortfolioEvent({ ...eventForm, netProfit, profitMargin });
       await loadData();
@@ -117,7 +124,11 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
         coverImage: '', caseStudySummary: '', highlights: [],
       });
     } catch (error) {
-      setOperationError(`Portfolio event could not be saved: ${error.message}`);
+      const msg = error?.message || 'Unknown error';
+      setModalError(`Portfolio event could not be saved: ${msg}`);
+      setOperationError(`Portfolio event could not be saved: ${msg}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -690,19 +701,26 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
                   />
                 </div>
 
+                {modalError && (
+                  <div role="alert" className="alert alert-danger" style={{ margin: 0 }}>
+                    {modalError}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
                   <button
                     type="button"
-                    onClick={() => setShowAddModal(false)}
+                    onClick={() => { setModalError(''); setShowAddModal(false); }}
                     style={{ padding: '8px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)' }}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    style={{ padding: '8px 20px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--primary)', color: 'white', fontWeight: 700 }}
+                    disabled={isSaving}
+                    style={{ padding: '8px 20px', borderRadius: 'var(--radius-sm)', border: 'none', background: 'var(--primary)', color: 'white', fontWeight: 700, opacity: isSaving ? 0.7 : 1 }}
                   >
-                    Save to Portfolio
+                    {isSaving ? 'Saving...' : 'Save to Portfolio'}
                   </button>
                 </div>
               </form>
