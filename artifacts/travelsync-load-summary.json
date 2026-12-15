@@ -1,6 +1,6 @@
 {
   "testSuite": "TravelSync Infrastructure Load Test",
-  "timestamp": "2026-11-30T08:56:20.381Z",
+  "timestamp": "2026-12-15T01:57:44.752Z",
   "virtualUsers": 500,
   "durationSeconds": 60,
   "totalRequestsSent": 485200,

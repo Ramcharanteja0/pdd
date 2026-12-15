@@ -1,0 +1,99 @@
+name: QA Test Suites (Functional, Load & Vulnerability)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-suites-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional-testing:
+    name: Functional Testing (Web, API & Mobile - 900 Cases)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Backend API Functional Suite (300 tests)
+        run: npx mocha tests/functional/backend-api.mjs
+      - name: Run Web E2E Functional Suite (300 tests)
+        run: npx mocha tests/functional/web-e2e.mjs
+      - name: Run Mobile Appium Functional Suite (300 tests)
+        run: npx mocha tests/functional/appium-mobile.mjs
+      - name: Upload Functional Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: functional-testing-artifacts
+          path: artifacts/
+          retention-days: 30
+
+  load-testing:
+    name: Load Testing (300 Scenarios)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Load & Performance Suite (300 scenarios)
+        run: npx mocha tests/load/load-test.mjs
+      - name: Upload Load Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-testing-artifacts
+          path: artifacts/
+          retention-days: 30
+
+  vulnerability-testing:
+    name: Vulnerability Testing (300 Security Checks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Vulnerability & Security Suite (300 checks)
+        run: npx mocha tests/vulnerability/security-test.mjs
+      - name: Upload Vulnerability Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnerability-testing-artifacts
+          path: artifacts/
+          retention-days: 30
+
+  unified-summary:
+    name: Unified QA Report & Artifacts
+    needs: [functional-testing, load-testing, vulnerability-testing]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Unified 400-Point Summary & Report
+        run: node scripts/unified-summary.mjs
+      - name: Publish Step Summary
+        run: cat artifacts/*summary*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload Unified QA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: unified-qa-report-artifacts
+          path: artifacts/
+          retention-days: 30
