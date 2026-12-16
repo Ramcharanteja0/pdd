@@ -3,6 +3,18 @@ import { supabase } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 const STORAGE_KEY = 'crowdiq_auth_user';
+const LEGACY_USERS_KEY = 'crowdiq_offline_users_v1';
+
+function findLegacyUser(email, password) {
+  try {
+    const users = JSON.parse(localStorage.getItem(LEGACY_USERS_KEY) || '[]');
+    return users.find(
+      (u) => u.email?.toLowerCase() === email.toLowerCase() && u.password === password,
+    ) || null;
+  } catch {
+    return null;
+  }
+}
 
 function readCachedUser() {
   try {
@@ -92,7 +104,21 @@ export function AuthProvider({ children }) {
   const login = async ({ email, password }) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const normalizedEmail = email.trim();
+      let { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+      if (error?.message?.toLowerCase().includes('invalid login credentials')) {
+        const legacy = findLegacyUser(normalizedEmail, password);
+        if (legacy) {
+          const migrated = await supabase.auth.signUp({
+            email: legacy.email,
+            password,
+            options: { data: legacy.user_metadata || {} },
+          });
+          if (!migrated.error) {
+            ({ data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password }));
+          }
+        }
+      }
       if (error) throw new Error(error.message);
       if (!data?.user) throw new Error('Invalid login credentials');
       const next = buildUserObj(data.user);

@@ -135,7 +135,14 @@ export default function Login() {
       await login(form);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || 'Login failed');
+      const msg = err.message?.toLowerCase() || '';
+      if (msg.includes('email not confirmed')) {
+        setError('Please confirm your email first — open the confirmation link sent to your inbox, then sign in.');
+      } else if (msg.includes('invalid login credentials')) {
+        setError('Invalid email or password. Check your credentials or create a new account.');
+      } else {
+        setError(err.message || 'Login failed');
+      }
     } finally {
       setLoading(false);
     }
