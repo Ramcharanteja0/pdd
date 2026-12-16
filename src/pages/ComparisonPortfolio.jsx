@@ -126,7 +126,6 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
     } catch (error) {
       const msg = error?.message || 'Unknown error';
       setModalError(`Portfolio event could not be saved: ${msg}`);
-      setOperationError(`Portfolio event could not be saved: ${msg}`);
     } finally {
       setIsSaving(false);
     }
@@ -606,7 +605,7 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
             <div style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius)', width: '100%', maxWidth: 540, padding: 24, border: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)', maxHeight: '90vh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>Add Event to Portfolio</h3>
-                <button onClick={() => setShowAddModal(false)} className="btn-icon">✕</button>
+                <button onClick={() => { setModalError(''); setOperationError(''); setShowAddModal(false); }} className="btn-icon">✕</button>
               </div>
 
               <form onSubmit={handleSaveNewEvent} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -626,8 +625,7 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>DATE</label>
                     <input
-                      type="text"
-                      placeholder="e.g. Dec 2026"
+                      type="date"
                       value={eventForm.date}
                       onChange={e => setEventForm({ ...eventForm, date: e.target.value })}
                       style={{ width: '100%', padding: '8px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', fontSize: '0.85rem', marginTop: 4 }}
@@ -710,7 +708,7 @@ export default function ComparisonPortfolio({ sidebarOpen, setSidebarOpen }) {
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
                   <button
                     type="button"
-                    onClick={() => { setModalError(''); setShowAddModal(false); }}
+                    onClick={() => { setModalError(''); setOperationError(''); setShowAddModal(false); }}
                     style={{ padding: '8px 16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)' }}
                   >
                     Cancel
