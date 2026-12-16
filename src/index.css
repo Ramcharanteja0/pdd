@@ -5558,6 +5558,10 @@ body {
 
 /* ── Mobile Shell & Dashboard Responsive Fixes ─────────────────────── */
 @media (max-width: 768px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
   .main-content {
     width: 100%;
     max-width: 100vw;
