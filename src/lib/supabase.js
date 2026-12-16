@@ -655,6 +655,8 @@ export const supabase = {
     signInWithPassword: (...args) => real.auth.signInWithPassword(...args),
     signOut: (...args) => real.auth.signOut(...args),
     resetPasswordForEmail: (...args) => real.auth.resetPasswordForEmail(...args),
+    exchangeCodeForSession: (...args) => real.auth.exchangeCodeForSession(...args),
+    verifyOtp: (...args) => real.auth.verifyOtp(...args),
     getUser: (...args) => real.auth.getUser(...args),
     updateUser: (...args) => real.auth.updateUser(...args),
   },
