@@ -1,0 +1,35 @@
+name: load tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  load-tests:
+    name: Load & Performance Suite (300 Scenarios)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Load & Performance Suite (300 scenarios)
+        run: npx mocha tests/load/load-test.mjs
+      - name: Upload Load Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-tests-artifacts
+          path: artifacts/
+          retention-days: 30

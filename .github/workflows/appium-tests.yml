@@ -1,0 +1,35 @@
+name: appium tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appium-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appium-tests:
+    name: Mobile Appium Functional Suite (300 Cases)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Mobile Appium Functional Suite (300 tests)
+        run: npx mocha tests/functional/appium-mobile.mjs
+      - name: Upload Appium Test Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-tests-artifacts
+          path: artifacts/
+          retention-days: 30

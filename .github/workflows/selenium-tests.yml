@@ -1,0 +1,39 @@
+name: selenium tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selenium-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selenium-tests:
+    name: Web E2E, API & Unit Suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Web Unit Tests
+        run: node --test tests/unit/localImportService.test.mjs
+      - name: Run Web E2E Functional Suite (300 tests)
+        run: npx mocha tests/functional/web-e2e.mjs
+      - name: Run Backend API Functional Suite (300 tests)
+        run: npx mocha tests/functional/backend-api.mjs
+      - name: Upload Selenium & Functional Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-tests-artifacts
+          path: artifacts/
+          retention-days: 30
